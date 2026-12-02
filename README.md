@@ -79,7 +79,7 @@ The separate AWS reference accepts a model ID through `BEDROCK_MODEL_ID`, rather
 1. **Input validation:** only a valid city, duration, party and preference set can enter planning.
 2. **Grounded output validation:** an AI candidate must match the exact traveller preferences and contain only approved catalogue place IDs. Unknown stops, duplicate/invalid structure and changed constraints are rejected.
 3. **Safe fallback:** invalid, slow or unavailable AI returns a labelled deterministic plan.
-4. **Request protection:** identical in-flight requests are coalesced; the browser has a two-request concurrency ceiling and a 30-second exact-request cache; stale responses cannot overwrite a newer edit.
+4. **Request protection:** when a production endpoint is configured, identical in-flight requests are coalesced; the browser applies a two-request concurrency ceiling and a 30-second exact-request cache; stale responses cannot overwrite a newer edit. The deterministic public demo makes no network request to protect.
 5. **Backend controls in the reference:** JWT identity, per-user rate limit, idempotency reservation, Lambda reserved concurrency, a mandatory Bedrock Guardrail, no secrets in the browser, and redacted public errors.
 
 `npm run check` exercises the catalogue-grounding, invented-stop rejection, changed-preference rejection, fallback, duplicate-request and concurrency behaviours. The original deterministic planning engine was also tested across 3,456 synthetic combinations; this is logic coverage, not a claim of live customer-model evaluation.
@@ -94,7 +94,7 @@ When the Bedrock service is activated, it records structured, non-PII telemetry 
 
 ### Avoiding a full re-run after an edit
 
-Today, an identical request uses the 30-second cache; preference order is normalised, so reordered interests map to the same cache key. A changed preference is intentionally treated as a new safe plan because the compact catalogue makes a full rule run cheap.
+When a production endpoint is configured, an identical request uses the 30-second cache; preference order is normalised, so reordered interests map to the same cache key. The current deterministic demo makes no network call, and a changed preference is intentionally treated as a new safe plan because the compact catalogue makes a full rule run cheap.
 
 At production scale, the recommended edit path is:
 
