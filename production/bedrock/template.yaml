@@ -1,0 +1,47 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Guarded AI itinerary planner API reference
+Parameters:
+  BedrockModelId: {Type: String}
+  BedrockGuardrailId: {Type: String}
+  BedrockGuardrailVersion: {Type: String}
+Resources:
+  SafetyTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+        - {AttributeName: sk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+        - {AttributeName: sk, KeyType: RANGE}
+      TimeToLiveSpecification: {AttributeName: expiresAt, Enabled: true}
+  PlannerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: src/handler.handler
+      Runtime: nodejs22.x
+      Timeout: 8
+      MemorySize: 512
+      ReservedConcurrentExecutions: 20
+      Environment:
+        Variables:
+          SAFETY_TABLE: !Ref SafetyTable
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+          BEDROCK_GUARDRAIL_ID: !Ref BedrockGuardrailId
+          BEDROCK_GUARDRAIL_VERSION: !Ref BedrockGuardrailVersion
+          MAX_REQUESTS_PER_MINUTE: 12
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref SafetyTable}
+        - Statement:
+            Effect: Allow
+            Action: [bedrock:InvokeModel]
+            Resource: '*'
+      Events:
+        GeneratePlan:
+          Type: HttpApi
+          Properties:
+            Path: /v1/itineraries:generate
+            Method: POST
