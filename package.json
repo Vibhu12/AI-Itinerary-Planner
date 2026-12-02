@@ -1,0 +1,9 @@
+{
+  "name": "ai-itinerary-planner",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:safety": "node tests/planner-safety-eval.mjs",
+    "check": "node --check dist/*.mjs && node --check dist/ai/*.mjs && npm run test:safety"
+  }
+}
