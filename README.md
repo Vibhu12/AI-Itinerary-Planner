@@ -58,6 +58,53 @@ npm run check
 
 The suite checks catalogue grounding, invented-stop rejection, traveller-constraint rejection, fallback safety, duplicate-request coalescing and the browser concurrency limit.
 
+## Enhancements: AI stack, evaluation and efficient edits
+
+### Current live prototype — what is and is not used
+
+The public site is intentionally a **grounded deterministic planner**, not a live generative-AI service. This is important for an honest portfolio claim:
+
+| Capability | Current implementation |
+| --- | --- |
+| LLM | None in the public site. The plan is created from deterministic rules and a curated catalogue. |
+| Embeddings / vector database | None. A three-destination, approved catalogue does not need semantic retrieval. |
+| Quantization | None. No local model is shipped or quantized. |
+| Search | Exact destination and preference filtering over the curated catalogue; it is not keyword, semantic or hybrid search. |
+| Tokens and model latency | Zero model tokens in deterministic mode; no model call is made. |
+
+The separate AWS reference accepts a model ID through `BEDROCK_MODEL_ID`, rather than claiming a particular model is live. It uses Bedrock `Converse` with `temperature: 0`, a 700-token maximum output and mandatory Bedrock Guardrail configuration. Model selection must be evaluated for quality, cost and regional availability before deployment.
+
+### Guardrails and evaluation already implemented
+
+1. **Input validation:** only a valid city, duration, party and preference set can enter planning.
+2. **Grounded output validation:** an AI candidate must match the exact traveller preferences and contain only approved catalogue place IDs. Unknown stops, duplicate/invalid structure and changed constraints are rejected.
+3. **Safe fallback:** invalid, slow or unavailable AI returns a labelled deterministic plan.
+4. **Request protection:** identical in-flight requests are coalesced; the browser has a two-request concurrency ceiling and a 30-second exact-request cache; stale responses cannot overwrite a newer edit.
+5. **Backend controls in the reference:** JWT identity, per-user rate limit, idempotency reservation, Lambda reserved concurrency, a mandatory Bedrock Guardrail, no secrets in the browser, and redacted public errors.
+
+`npm run check` exercises the catalogue-grounding, invented-stop rejection, changed-preference rejection, fallback, duplicate-request and concurrency behaviours. The original deterministic planning engine was also tested across 3,456 synthetic combinations; this is logic coverage, not a claim of live customer-model evaluation.
+
+### Token, latency and quality measurement
+
+When the Bedrock service is activated, it records structured, non-PII telemetry for `input_tokens`, `output_tokens`, `total_tokens`, provider `model_latency_ms`, `time_to_valid_plan_ms`, outcome and whether a guardrail trace was present. No prompt, itinerary, booking reference or customer identity is logged.
+
+- **Tokens/query:** use the Bedrock response `usage.inputTokens + usage.outputTokens` (and retain `totalTokens` for reconciliation).
+- **First safe answer:** this JSON API measures `time_to_valid_plan_ms`: request start to a fully validated itinerary. Exact time-to-first-token requires a streaming `ConverseStream` endpoint; it is intentionally not reported by the current non-streaming JSON endpoint.
+- **Quality dashboard:** track schema validity (target 100%), catalogue grounding (100%), constraint adherence (at least 95%), fallback rate, p50/p95 latency, 429 rate, 5xx rate, guardrail interventions, cache-hit rate and cost per accepted plan.
+
+### Avoiding a full re-run after an edit
+
+Today, an identical request uses the 30-second cache; preference order is normalised, so reordered interests map to the same cache key. A changed preference is intentionally treated as a new safe plan because the compact catalogue makes a full rule run cheap.
+
+At production scale, the recommended edit path is:
+
+1. Cache stable context separately: selected package, authorised booking context, approved place candidates and route facts.
+2. Compare old and new preferences. Reuse the stable context; re-plan only affected days for a small change such as one new interest or a restaurant swap.
+3. Key server caches by catalogue version, model/prompt version and the normalised preference hash so outdated inventory or prompt changes never reuse an unsafe answer.
+4. Run the same full grounding validation after a partial update. If a change affects dates, party, destination or availability, discard the partial result and generate a new plan.
+
+If the product grows to thousands of places, guides and supplier documents, add hybrid retrieval: metadata/geo/time filters first, then keyword BM25 and vector similarity, followed by reranking. A suitable AWS option is Amazon Titan Text Embeddings V2 plus OpenSearch Serverless or Aurora PostgreSQL with `pgvector`; embeddings should retrieve evidence, never be treated as proof of live price or availability.
+
 ## Production direction
 
 The intended production evolution uses the guarded AWS Bedrock reference in [`production/bedrock`](production/bedrock): package and inventory APIs, a governed itinerary/orchestration service, preference and event data, observability, evaluation, and secure key management. The repository intentionally contains only the safe-to-share front-end prototype; no booking, inventory, customer or credential data is included.
