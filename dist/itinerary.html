@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Explore sample flight and hotel holidays from UK airports, and add a personalised itinerary to your selected package.">
+  <meta name="theme-color" content="#0d244a">
+  <title>Your Itinerary | AI Itinerary Planner</title>
+  <meta name="google-maps-browser-key" content="">
+  <meta name="google-maps-map-id" content="">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="holidays.css">
+  <link rel="stylesheet" href="itinerary.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="/" aria-label="AI Itinerary Planner home"><span class="brand-icon" aria-hidden="true">✈︎</span><span class="brand-title">AI Itinerary <strong>Planner</strong></span></a>
+      <nav aria-label="Main navigation">
+        <a class="nav-holidays" href="/#packages">Holidays</a>
+        <a href="#itinerary"><span class="nav-full">Itinerary planner</span><span class="nav-short">Planner</span></a>
+      </nav>
+      <a class="top-portfolio" href="/#packages">Change package</a>
+    </div>
+  </header>
+
+  <main id="main" class="itinerary-main">
+    <div class="wrap">
+      <a class="back-link" href="/#packages">Back to holiday packages</a>
+      <section id="no-trip" class="surface trip-empty" hidden><div><h1>Choose a holiday package</h1><p>Pick a package to bring its dates, hotel and travellers into your itinerary.</p></div><a href="/#packages" class="button button-primary">Browse packages</a></section>
+      <div id="itinerary" hidden>
+        <header class="surface trip-summary">
+          <img id="trip-photo" class="trip-photo" alt="" width="145" height="100">
+          <div class="trip-overview">
+            <p class="eyebrow">YOUR SELECTED PACKAGE</p>
+            <h1 id="trip-title"></h1>
+            <p id="trip-summary"></p>
+            <p id="trip-dates" class="trip-dates"></p>
+          </div>
+          <div class="trip-quote">
+            <p>Estimated package total <strong id="trip-total"></strong></p>
+            <div class="trip-links">
+              <a class="button button-secondary" href="#map-title">View map</a>
+              <a class="button button-secondary" href="#extras-title">Review price</a>
+            </div>
+          </div>
+        </header>
+        <div class="itinerary-grid">
+          <div class="itinerary-column">
+          <div class="surface result-panel">
+            <section id="result" aria-labelledby="result-title" hidden>
+              <div class="result-header"><p class="eyebrow"><span></span> YOUR ITINERARY</p>
+                <h2 id="result-title" tabindex="-1"></h2>
+                <p id="result-meta"></p>
+                <p id="dirty" class="notice" hidden>Preferences have changed. Generate a new itinerary to apply them.</p>
+              </div>
+              <div id="arrival-extra"></div>
+              <div id="day-switcher" class="day-switcher" aria-label="Itinerary days"></div>
+              <div id="day-content">
+                <div id="day-stops"></div>
+                <div id="day-extras" class="day-extras"></div>
+              </div>
+              <p id="extras-feedback" class="fineprint" role="status"></p>
+              <div class="result-actions">
+                <button id="save" class="button button-secondary" type="button">Save on this device</button>
+                <button id="download" class="button button-secondary" type="button">Download itinerary</button>
+                <button id="clear" class="text-button" type="button" hidden>Remove saved plan</button>
+              </div>
+            </section>
+            <p id="status" class="status" role="status" aria-live="polite"></p>
+          </div>
+
+            <details class="surface preferences" id="preferences">
+              <summary>Change itinerary preferences</summary>
+          <form id="trip-form" class="surface form-panel">
+            
+            <label for="days" class="field">Days to plan
+              <select id="days" name="days" aria-describedby="days-help"></select>
+            </label>
+            <p class="fineprint" id="days-help"></p>
+            <fieldset><legend>Daily pace</legend><div class="choices pace-choices">
+                <label class="choice"><input name="pace" type="radio" value="relaxed"><span>Relaxed <small>2 stops</small></span></label>
+                <label class="choice"><input name="pace" type="radio" value="balanced" checked><span>Balanced <small>3 stops</small></span></label>
+            </div></fieldset>
+            <fieldset><legend>Interests <span>(optional)</span></legend><div class="choices">
+                <label class="choice"><input name="interest" type="checkbox" value="culture"><span>Culture</span></label>
+                <label class="choice"><input name="interest" type="checkbox" value="food"><span>Local food</span></label>
+                <label class="choice"><input name="interest" type="checkbox" value="outdoors"><span>Outdoors</span></label>
+                <label class="choice"><input name="interest" type="checkbox" value="shopping"><span>Shopping</span></label>
+            </div></fieldset>
+            <p id="form-error" class="form-error" role="alert" hidden></p>
+            <button type="submit" class="button button-primary generate">Generate itinerary</button>
+            <p class="fineprint">This demo uses a curated place catalogue and planning rules. Check hours, accessibility and travel times before you go.</p>
+          </form>
+
+            </details>
+          </div>
+          <aside class="itinerary-column itinerary-rail" aria-label="Trip map and package price">
+          <section class="surface planner-panel map-panel" aria-labelledby="map-title">
+            <p class="eyebrow">HOTEL &amp; DAILY STOPS</p>
+            <div class="map-head">
+              <h2 id="map-title" tabindex="-1">Your trip on the map</h2>
+              <span id="map-day"></span>
+            </div>
+            <div id="map-plot" class="map-plot" role="group" aria-label="Approximate hotel and stops for the selected day"></div>
+            <div id="google-map" class="map-plot" aria-label="Google Map of your selected day" hidden></div>
+            <p id="map-status" class="fineprint" role="status">Map preview uses approximate coordinates.</p>
+            <div id="map-legend" class="map-legend"></div>
+            <a id="map-directions" class="text-button" target="_blank" rel="noopener noreferrer">Open day in Google Maps</a>
+            <details class="map-settings"><summary>Google Maps setup</summary>
+              <p class="fineprint">Use a billing-enabled browser key with Maps JavaScript API and Places API (New) enabled. Restrict it to this site and those APIs.</p>
+              <form id="google-settings">
+                <label class="field">Google Maps browser key <input id="maps-key" type="password" autocomplete="off" required></label>
+                <button class="button button-secondary" type="submit">Enable in this tab</button>
+                <button class="text-button" id="remove-key" type="button">Use map preview</button>
+              </form>
+            </details>
+          </section>
+          <section class="surface planner-panel package-panel" aria-labelledby="extras-title">
+            <h2 id="extras-title" tabindex="-1">Package estimate</h2>
+            <div id="cost-summary" class="cost-summary"></div>
+            <p class="fineprint">Sample rates in GBP. Provider links open separately for live quotes and reservations.</p>
+          </section>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer"><div class="wrap footer-inner"><a class="brand" href="#main"><span class="brand-icon" aria-hidden="true">✈︎</span><span class="brand-title">AI Itinerary <strong>Planner</strong></span></a><p>Independent portfolio concept by Vibhanshu Srivastava</p><a href="https://vibhanshu-portfolio.vibhusw708.chatgpt.site/fieldnotes-holidays.html">Product case study</a></div></footer>
+</body>
+</html>
