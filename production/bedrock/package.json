@@ -1,0 +1,9 @@
+{
+  "name": "ai-itinerary-planner-bedrock-service",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.0.0",
+    "@aws-sdk/client-dynamodb": "^3.0.0"
+  }
+}
