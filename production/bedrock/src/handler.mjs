@@ -65,6 +65,26 @@ function parseModelJson(response) {
   return JSON.parse(text);
 }
 
+function emitInferenceTelemetry({response, startedAt, result}) {
+  // Deliberately log operational numbers only: never the prompt, plan, booking
+  // reference, customer identity or raw Guardrail trace.
+  const usage = response?.usage || {};
+  console.log(JSON.stringify({
+    event:'planner_inference',
+    result,
+    model_id:modelId,
+    input_tokens:usage.inputTokens ?? null,
+    output_tokens:usage.outputTokens ?? null,
+    total_tokens:usage.totalTokens ?? null,
+    model_latency_ms:response?.metrics?.latencyMs ?? null,
+    time_to_valid_plan_ms:Date.now() - startedAt,
+    // Exact time-to-first-token needs a streaming endpoint (ConverseStream).
+    // This non-streaming JSON endpoint instead measures the first safe plan.
+    time_to_first_token_ms:null,
+    guardrail_trace_present:Boolean(response?.trace?.guardrail),
+  }));
+}
+
 function systemPrompt(preferences) {
   return [
     'You are a constrained itinerary ordering service.',
@@ -77,6 +97,7 @@ function systemPrompt(preferences) {
 }
 
 export async function handler(event) {
+  const startedAt = Date.now();
   const subject = requestSubject(event);
   if (!subject) return json(401, {error:'authentication_required'});
   if (!tableName || !modelId || !guardrailIdentifier || !guardrailVersion) {
@@ -104,9 +125,11 @@ export async function handler(event) {
     const candidate = parseModelJson(response);
     const checked = validateGroundedPlan(candidate, preferences);
     if (!checked.ok) {
+      emitInferenceTelemetry({response, startedAt, result:'fallback_invalid_model_plan'});
       const fallback = deterministicFallback(preferences, checked.reason);
       return json(200, fallback);
     }
+    emitInferenceTelemetry({response, startedAt, result:'grounded_ai'});
     return json(200, {plan:checked.plan, trust:{
       mode:'grounded-ai', reason:'bedrock_guardrail_and_catalogue_validation',
       message:'AI ordering was validated against the approved destination catalogue. Check live provider details before booking.'
