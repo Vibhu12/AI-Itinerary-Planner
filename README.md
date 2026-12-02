@@ -46,6 +46,18 @@ Open `http://localhost:8000`.
 
 The prototype remains useful without a Google Maps key. To enable live Google Maps and Places results, configure a billing-enabled, browser-restricted key for the Maps JavaScript API and Places API (New) in the two map meta tags in `dist/itinerary.html`. Never commit API keys.
 
+## AI safety and evaluation
+
+The public site starts in deterministic catalogue mode. If a production AI endpoint is configured, its candidate plan is accepted only after it passes the same schema, catalogue and traveller-constraint checks as the local planner. Invalid, unavailable or slow AI responses fall back to the deterministic plan.
+
+Run the safety checks with:
+
+```bash
+npm run check
+```
+
+The suite checks catalogue grounding, invented-stop rejection, traveller-constraint rejection, fallback safety, duplicate-request coalescing and the browser concurrency limit.
+
 ## Production direction
 
-The intended production evolution uses an AWS-based integration layer: package and inventory APIs, a governed itinerary/orchestration service, preference and event data, observability, evaluation, and secure key management. The repository intentionally contains only the safe-to-share front-end prototype; no booking, inventory, customer or credential data is included.
+The intended production evolution uses the guarded AWS Bedrock reference in [`production/bedrock`](production/bedrock): package and inventory APIs, a governed itinerary/orchestration service, preference and event data, observability, evaluation, and secure key management. The repository intentionally contains only the safe-to-share front-end prototype; no booking, inventory, customer or credential data is included.
