@@ -9,6 +9,8 @@
   <title>Your Itinerary | AI Itinerary Planner</title>
   <meta name="google-maps-browser-key" content="">
   <meta name="google-maps-map-id" content="">
+  <!-- Leave blank for the deterministic public demo. A production API URL can be supplied at deploy time. -->
+  <meta name="planner-api-endpoint" content="">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="holidays.css">
   <link rel="stylesheet" href="itinerary.css">
@@ -55,6 +57,7 @@
               <div class="result-header"><p class="eyebrow"><span></span> YOUR ITINERARY</p>
                 <h2 id="result-title" tabindex="-1"></h2>
                 <p id="result-meta"></p>
+                <p id="trust-status" class="fineprint" role="status"></p>
                 <p id="dirty" class="notice" hidden>Preferences have changed. Generate a new itinerary to apply them.</p>
               </div>
               <div id="arrival-extra"></div>
