@@ -1,19 +1,22 @@
 import {cities, interests, paces} from './catalog.mjs';
-import {alternatives, dateForDay, generate, getPlace, mapsURL, slotNames, validPlan, validPrefs} from './engine.mjs';
+import {alternatives, dateForDay, getPlace, mapsURL, slotNames, validPlan, validPrefs} from './engine.mjs';
 
 import {airports, parties, destination, getOffer, plusDays, tripMatchesPlan} from './packages.mjs';
 import {element, tripFromURL, readSaved, sameTrip, storageKey} from './itinerary-state.mjs';
 import {renderDayMap, initMapSettings, highlightStop} from './trip-map.mjs';
 import {renderExtras, validExtras, extraSummary} from './extras.mjs';
+import {requestSafePlan} from './ai/planner-client.mjs';
 
 const $ = id => document.getElementById(id);
 const form = $('trip-form');
 const trip = tripFromURL();
 const offer = getOffer(trip);
+const plannerEndpoint = document.querySelector('meta[name="planner-api-endpoint"]')?.content.trim();
 let extras = {};
 let plan = null;
 let dayIndex = 0;
 let hasSaved = false;
+let generationRevision = 0;
 
 function readForm() {
   const data = new FormData(form);
@@ -54,6 +57,26 @@ function displayPlan(moveFocus) {
   $('day-switcher').replaceChildren(...dayButtons);
   showDay(dayIndex);
   if (moveFocus) $('result-title').focus();
+}
+
+async function loadSafePlan(prefs, moveFocus) {
+  const revision = ++generationRevision;
+  const button = form.querySelector('[type=submit]');
+  button.disabled = true;
+  form.setAttribute('aria-busy', 'true');
+  announce('Creating a grounded itinerary…');
+  const result = await requestSafePlan({endpoint:plannerEndpoint, preferences:prefs});
+  // A newer request wins. This prevents a late response from replacing the latest choices.
+  if (revision !== generationRevision) return;
+  button.disabled = false;
+  form.removeAttribute('aria-busy');
+  plan = result.plan;
+  $('trust-status').textContent = result.trust.message;
+  extras = validExtras(extras, trip, plan);
+  $('preferences').open = false;
+  dayIndex = 0;
+  displayPlan(moveFocus);
+  announce('Generated a ' + prefs.days + '-day itinerary for ' + cities[prefs.city].name + '. ' + result.trust.message);
 }
 
 function stopCard(id, slot) {
@@ -148,12 +171,7 @@ function createPlan(prefs) {
     return;
   }
   $('form-error').hidden = true;
-  plan = generate(prefs);
-  extras = validExtras(extras, trip, plan);
-  $('preferences').open = false;
-  dayIndex = 0;
-  displayPlan(true);
-  announce('Generated a ' + prefs.days + '-day itinerary for ' + cities[prefs.city].name + '.');
+  loadSafePlan(prefs, true);
 }
 
 form.addEventListener('submit', event => {
@@ -226,7 +244,7 @@ function updateExtras(focusedId) {
   }, focusedId);
 }
 
-function startItinerary() {
+async function startItinerary() {
   if (!trip) {
     $('no-trip').hidden = false;
     return;
@@ -256,10 +274,16 @@ function startItinerary() {
     setForm(plan.prefs);
     announce('Loaded your saved itinerary and extras.');
   } else {
-    plan = generate(readForm());
+    await loadSafePlan(readForm(), false);
   }
   initMapSettings();
-  displayPlan(false);
+  if (hasSaved) {
+    $('trust-status').textContent = 'Loaded from this device. Check live provider details before booking.';
+    displayPlan(false);
+  }
 }
 
-startItinerary();
+startItinerary().catch(() => {
+  $('form-error').textContent = 'The itinerary could not be created. Please try again.';
+  $('form-error').hidden = false;
+});
