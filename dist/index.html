@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Explore sample flight and hotel holidays from UK airports, and add a personalised itinerary to your selected package.">
+  <meta name="theme-color" content="#0d244a">
+  <title>AI Itinerary Planner | Flight + Hotel Holidays</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="holidays.css">
+  <script type="module" src="search.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="#main" aria-label="AI Itinerary Planner home"><span class="brand-icon" aria-hidden="true">✈︎</span><span class="brand-title">AI Itinerary <strong>Planner</strong></span></a>
+      <nav aria-label="Main navigation">
+        <a class="nav-holidays" href="#packages">Holidays</a>
+        <a href="#planner"><span class="nav-full">Itinerary planner</span><span class="nav-short">Planner</span></a>
+      </nav>
+      <a class="top-portfolio" href="#planner">Your holiday</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <picture aria-hidden="true"><source media="(max-width: 640px)" srcset="assets/mallorca-hero-small.webp"><img src="assets/mallorca-hero.webp" alt="" fetchpriority="high"></picture>
+      <div class="wrap hero-content">
+        <p class="eyebrow"><span></span> FLIGHT + HOTEL HOLIDAYS</p>
+        <h1 id="hero-title">Time for<br>some <em>sun.</em></h1>
+        <p class="hero-desc">Find a flight-and-hotel package from a UK airport. Add a personalised itinerary for the days you want to explore.</p>
+        <a class="button hero-planner" href="#planner">Explore the itinerary planner</a>
+      </div>
+      <div class="wrap caption">MALLORCA, SPAIN · ILLUSTRATION</div>
+    </section>
+
+    <section class="wrap holiday-search" aria-labelledby="search-title">
+      <form class="surface search-card" id="holiday-search">
+        <div class="search-heading"><h2 id="search-title">Find your holiday</h2><span>Return flights + hotel</span></div>
+        <div class="search-fields">
+          <label class="field" for="airport">Flying from
+            <select id="airport" name="airport"><option value="">Any UK airport</option><option value="MAN">Manchester</option><option value="LBA">Leeds Bradford</option><option value="BHX">Birmingham</option></select>
+          </label>
+          <label class="field" for="where">Flying to
+            <select id="where" name="where"><option value="">Any destination</option><option value="mallorca">Mallorca</option><option value="tenerife">Tenerife</option><option value="algarve">Algarve</option></select>
+          </label>
+          <label class="field" for="month">Departure month <input type="month" id="month" name="month" required></label>
+          <label class="field" for="nights">Duration
+            <select id="nights" name="nights"><option value="0">Any duration</option><option value="4">4 nights</option><option value="7" selected>7 nights</option></select>
+          </label>
+          <label class="field" for="travelers">Travellers
+            <select id="travelers" name="travelers"><option value="solo">1 adult</option><option value="couple" selected>2 adults</option><option value="family">2 adults, 2 children</option><option value="friends">4 adults</option></select>
+          </label>
+          <button class="button button-primary search-button" type="submit">Search holidays</button>
+        </div>
+        <p class="fineprint">Sample packages and prices for this portfolio demo. Live booking is unavailable.</p>
+      </form>
+    </section>
+
+    <section class="wrap packages" id="packages" aria-labelledby="packages-title">
+      <div class="section-intro">
+        <div><p class="eyebrow"><span></span> HOLIDAY PACKAGES</p><h2 id="packages-title" tabindex="-1">Find your next sunny escape</h2></div>
+        <p id="package-count" class="package-count" role="status" aria-live="polite"></p>
+      </div>
+      <div class="package-list" id="package-list"></div>
+      <noscript><p>Enable JavaScript to search sample packages and use the itinerary planner.</p></noscript>
+    </section>
+
+    <section class="planner section-pad" id="planner" aria-labelledby="planner-title">
+      <div class="wrap">
+        <div class="section-intro planner-intro">
+          <div><p class="eyebrow"><span></span> NEW HOLIDAY ADD-ON</p><h2 id="planner-title">AI itinerary planner</h2>
+          <p>Plan your time around the package you choose. Your destination, dates and travel party carry over automatically.</p></div>
+        </div>
+        <div id="trip-empty" class="surface trip-empty">
+          <div><h3>Start with a holiday package</h3><p>Pick a package above, or try a seven-night Mallorca example.</p></div>
+          <div class="trip-actions"><button class="button button-primary" id="example" type="button">Try Mallorca example</button><a class="button button-secondary" href="#packages">Browse packages</a></div>
+        </div>
+        <div id="trip" class="surface trip-summary" hidden>
+          <div>
+            <p class="eyebrow"><span></span> YOUR SELECTED PACKAGE</p>
+            <h3 id="trip-title" tabindex="-1"></h3>
+            <p id="trip-summary"></p>
+            <p id="trip-dates" class="trip-dates"></p>
+          </div>
+          <button class="button button-primary" id="add-planner" type="button">Open itinerary planner</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="footer"><div class="wrap footer-inner"><a class="brand" href="#main"><span class="brand-icon" aria-hidden="true">✈︎</span><span class="brand-title">AI Itinerary <strong>Planner</strong></span></a><p>Independent portfolio concept by Vibhanshu Srivastava</p><a href="https://vibhanshu-portfolio.vibhusw708.chatgpt.site/fieldnotes-holidays.html">Product case study</a></div></footer>
+</body>
+</html>
