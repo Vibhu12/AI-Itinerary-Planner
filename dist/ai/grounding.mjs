@@ -4,7 +4,7 @@ function samePreferences(actual, expected) {
   return actual.city === expected.city && actual.days === expected.days &&
     actual.group === expected.group && actual.pace === expected.pace &&
     actual.date === expected.date &&
-    [...actual.interests].sort().join('|') === [...expected.interests].sort().join('|');
+    [...new Set(actual.interests)].sort().join('|') === [...new Set(expected.interests)].sort().join('|');
 }
 
 // A model can suggest an ordering, but it cannot introduce facts outside the

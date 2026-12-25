@@ -9,11 +9,14 @@ export function validDate(date) {
 }
 
 export function validPrefs(prefs) {
-  return prefs && Object.hasOwn(cities, prefs.city) &&
-    Number.isInteger(prefs.days) && prefs.days >= 1 && prefs.days <= 6 &&
-    Object.hasOwn(groups, prefs.group) && Object.hasOwn(paces, prefs.pace) &&
-    Array.isArray(prefs.interests) && prefs.interests.every(type => Object.hasOwn(interests, type)) &&
-    (prefs.date === '' || validDate(prefs.date));
+  return prefs && typeof prefs==='object' && !Array.isArray(prefs) &&
+    typeof prefs.city==='string' && Object.hasOwn(cities, prefs.city) &&
+    Number.isInteger(prefs.days) && prefs.days >= 1 && prefs.days <= (cities[prefs.city].maxDays ?? 6) &&
+    typeof prefs.group==='string' && Object.hasOwn(groups, prefs.group) &&
+    typeof prefs.pace==='string' && Object.hasOwn(paces, prefs.pace) &&
+    prefs.days * slotNames[prefs.pace].length <= cities[prefs.city].places.length &&
+    Array.isArray(prefs.interests) && prefs.interests.length <= Object.keys(interests).length && prefs.interests.every(type => typeof type==='string' && Object.hasOwn(interests, type)) &&
+    typeof prefs.date==='string' && (prefs.date === '' || validDate(prefs.date));
 }
 
 function preferenceScore(place, prefs) {
@@ -75,4 +78,14 @@ export function mapsURL(place, city) {
   url.searchParams.set('api', '1');
   url.searchParams.set('query', [place.query, city.name, city.country].join(', '));
   return url.href;
+}
+
+
+// Incremental user-selected stop edit: no regenerated unaffected days,
+// new duplicate IDs or invented stops. Deliberate user choices may alter interest fit.
+export function replacePlanStop(plan,day,slot,id) {
+  if(!validPlan(plan)||!Number.isInteger(day)||!Number.isInteger(slot)||!Number.isInteger(id)||
+    !plan.days[day]||slot<0||slot>=plan.days[day].length||!alternatives(plan,day,slot).some(p=>p.id===id))return null;
+  const next=structuredClone(plan);next.days[day][slot]=id;
+  return validPlan(next)?next:null;
 }

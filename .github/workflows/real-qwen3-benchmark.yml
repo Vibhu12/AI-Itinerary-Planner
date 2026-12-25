@@ -1,0 +1,87 @@
+name: Real Qwen3 Docker benchmark (isolated)
+on:
+  push:
+    branches:
+      - benchmark/qwen3-live
+permissions:
+  contents: read
+concurrency:
+  group: qwen3-live-benchmark
+  cancel-in-progress: false
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      OLLAMA_MODEL: qwen3:4b-instruct-2507-q4_K_M
+      BENCHMARK_COLD_REQUESTS: "6"
+    steps:
+      - name: Checkout benchmark branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify fixture tests
+        run: |
+          node tests/local-ollama-http-test.mjs
+          node tests/local-optimization-benchmark.mjs
+      - name: Start Ollama and load exact model weights
+        run: |
+          set -euo pipefail
+          mkdir -p benchmark-results
+          docker version
+          docker compose version
+          lscpu | tee benchmark-results/cpu.txt
+          free -h | tee benchmark-results/memory.txt
+          docker compose -f compose.local.yml up -d ollama
+          docker compose -f compose.local.yml exec -T ollama ollama pull "$OLLAMA_MODEL"
+          docker compose -f compose.local.yml exec -T ollama ollama list | tee benchmark-results/model.txt
+          docker image inspect ollama/ollama:latest --format '{{json .RepoDigests}}' | tee benchmark-results/ollama-image.txt
+      - name: Benchmark baseline and optimized modes
+        shell: bash
+        run: |
+          set -euo pipefail
+          wait_ready() {
+            for i in $(seq 1 90); do
+              if curl -fsS http://127.0.0.1:8080/health > benchmark-results/health-current.json; then
+                cat benchmark-results/health-current.json
+                return 0
+              fi
+              sleep 2
+            done
+            return 1
+          }
+          MODE=baseline
+          MODEL_WARMUP=0 OPTIMIZATION_MODE="$MODE" docker compose -f compose.local.yml up -d --build --force-recreate planner
+          wait_ready
+          cp benchmark-results/health-current.json benchmark-results/baseline-health.json
+          baseline_status=0
+          node tests/local-ollama-live-benchmark.mjs > benchmark-results/baseline-live.json || baseline_status=$?
+          cat benchmark-results/baseline-live.json
+          docker compose -f compose.local.yml exec -T ollama ollama stop "$OLLAMA_MODEL" || echo "Model not loaded; proceeding with warm-up"
+          MODE=optimized
+          MODEL_WARMUP=1 OPTIMIZATION_MODE="$MODE" docker compose -f compose.local.yml up -d --force-recreate planner
+          wait_ready
+          cp benchmark-results/health-current.json benchmark-results/optimized-health.json
+          optimized_status=0
+          node tests/local-ollama-live-benchmark.mjs > benchmark-results/optimized-live.json || optimized_status=$?
+          cat benchmark-results/optimized-live.json
+          if [ "$baseline_status" -ne 0 ] || [ "$optimized_status" -ne 0 ]; then
+            echo "At least one benchmark incomplete (baseline=$baseline_status, optimized=$optimized_status); retaining measured partial results."
+            exit 1
+          fi
+          node tests/compare-live-results.mjs benchmark-results/baseline-live.json benchmark-results/optimized-live.json | tee benchmark-results/comparison.json
+      - name: Export measured results (not private data)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qwen3-live-results
+          path: benchmark-results/
+          retention-days: 1
+          if-no-files-found: warn
+      - name: Remove isolated containers and volumes
+        if: always()
+        run: docker compose -f compose.local.yml down -v

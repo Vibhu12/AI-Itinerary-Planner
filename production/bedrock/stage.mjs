@@ -1,0 +1,13 @@
+import {cpSync,mkdirSync,rmSync,copyFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+const location=fileURLToPath(new URL('.',import.meta.url));
+const root=fileURLToPath(new URL('../../',import.meta.url));
+const build=location+'build/';
+rmSync(build,{recursive:true,force:true});
+mkdirSync(build+'production/bedrock/',{recursive:true});
+cpSync(location+'src',build+'production/bedrock/src',{recursive:true});
+mkdirSync(build+'dist/ai',{recursive:true});
+for(const file of ['catalog.mjs','india-catalog.mjs','engine.mjs'])copyFileSync(root+'dist/'+file,build+'dist/'+file);
+for(const file of ['grounding.mjs','planner-metrics.mjs'])copyFileSync(root+'dist/ai/'+file,build+'dist/ai/'+file);
+copyFileSync(location+'package.json',build+'package.json');
+console.log('Lambda source staged; no deployment and no credentials copied.');

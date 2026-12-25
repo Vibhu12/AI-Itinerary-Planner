@@ -1,8 +1,10 @@
+import {udaipur} from './india-catalog.mjs';
 export const interests = {culture:'Culture', food:'Local food', outdoors:'Outdoors', shopping:'Shopping'};
 export const paces = {relaxed:'Relaxed', balanced:'Balanced'};
 export const groups = {solo:'Solo', couple:'Couple', friends:'Friends', family:'Family'};
 
 export const cities = {
+  udaipur,
   mallorca: {
     name:'Mallorca', country:'Spain', resort:'Palma area', image:'mallorca',
     source:'https://www.spain.info/en/destination/majorca/',

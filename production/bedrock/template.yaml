@@ -1,11 +1,36 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Guarded AI itinerary planner API reference
+Description: Guarded hybrid itinerary service (staging template; deploy only after approval)
 Parameters:
   BedrockModelId: {Type: String}
+  BedrockInferenceResourceArns: {Type: CommaDelimitedList}
   BedrockGuardrailId: {Type: String}
   BedrockGuardrailVersion: {Type: String}
+  JwtIssuer: {Type: String}
+  JwtAudience: {Type: String}
+  PlannerOrigin: {Type: String}
+  InputAccounting: {Type: String, AllowedValues: [inclusive, exclusive]}
+  InputPricePerM: {Type: String}
+  OutputPricePerM: {Type: String}
+  CacheReadPricePerM: {Type: String}
+  CacheWritePricePerM: {Type: String}
 Resources:
+  PlannerApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: Staging
+      CorsConfiguration:
+        AllowOrigins: [!Ref PlannerOrigin]
+        AllowHeaders: [Authorization, Content-Type]
+        AllowMethods: [POST, OPTIONS]
+      Auth:
+        DefaultAuthorizer: UserJwt
+        Authorizers:
+          UserJwt:
+            IdentitySource: '$request.header.Authorization'
+            JwtConfiguration:
+              audience: [!Ref JwtAudience]
+              issuer: !Ref JwtIssuer
   SafetyTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -20,12 +45,12 @@ Resources:
   PlannerFunction:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: .
-      Handler: src/handler.handler
+      CodeUri: build/
+      Handler: production/bedrock/src/handler.handler
       Runtime: nodejs22.x
-      Timeout: 8
+      Timeout: 25
       MemorySize: 512
-      ReservedConcurrentExecutions: 20
+      ReservedConcurrentExecutions: 5
       Environment:
         Variables:
           SAFETY_TABLE: !Ref SafetyTable
@@ -33,15 +58,21 @@ Resources:
           BEDROCK_GUARDRAIL_ID: !Ref BedrockGuardrailId
           BEDROCK_GUARDRAIL_VERSION: !Ref BedrockGuardrailVersion
           MAX_REQUESTS_PER_MINUTE: 12
+          BEDROCK_INPUT_TOKEN_ACCOUNTING: !Ref InputAccounting
+          BEDROCK_PRICE_INPUT_PER_M: !Ref InputPricePerM
+          BEDROCK_PRICE_OUTPUT_PER_M: !Ref OutputPricePerM
+          BEDROCK_PRICE_CACHE_READ_PER_M: !Ref CacheReadPricePerM
+          BEDROCK_PRICE_CACHE_WRITE_PER_M: !Ref CacheWritePricePerM
       Policies:
         - DynamoDBCrudPolicy: {TableName: !Ref SafetyTable}
         - Statement:
             Effect: Allow
-            Action: [bedrock:InvokeModel]
-            Resource: '*'
+            Action: [bedrock:InvokeModelWithResponseStream]
+            Resource: !Ref BedrockInferenceResourceArns
       Events:
         GeneratePlan:
           Type: HttpApi
           Properties:
+            ApiId: !Ref PlannerApi
             Path: /v1/itineraries:generate
             Method: POST

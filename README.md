@@ -108,3 +108,6 @@ If the product grows to thousands of places, guides and supplier documents, add 
 ## Production direction
 
 The intended production evolution uses the guarded AWS Bedrock reference in [`production/bedrock`](production/bedrock): package and inventory APIs, a governed itinerary/orchestration service, preference and event data, observability, evaluation, and secure key management. The repository intentionally contains only the safe-to-share front-end prototype; no booking, inventory, customer or credential data is included.
+
+### Optional local open-weight LLM deployment
+Run the same rule-based/LLM hybrid with local Docker + Ollama (Qwen3 4B Q4), without AWS credentials. See [local setup and measurement guide](production/local/README.md). This is a private development server; the published demo and Bedrock option are unchanged. The live benchmark is separate from simulated HTTP transport tests.

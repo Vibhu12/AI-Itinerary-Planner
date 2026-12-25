@@ -1,10 +1,10 @@
-import {BedrockRuntimeClient, ConverseCommand} from '@aws-sdk/client-bedrock-runtime';
+import {createBedrockTransport} from './bedrock-transport.mjs';
+import {createHybridPlanner,pricingConfig} from './hybrid-planner.mjs';
 import {DynamoDBClient, PutItemCommand, UpdateItemCommand} from '@aws-sdk/client-dynamodb';
-import {cities} from '../../../dist/catalog.mjs';
 import {validPrefs} from '../../../dist/engine.mjs';
-import {deterministicFallback, validateGroundedPlan} from '../../../dist/ai/grounding.mjs';
+import {deterministicFallback} from '../../../dist/ai/grounding.mjs';
 
-const bedrock = new BedrockRuntimeClient({});
+const invokeStream = createBedrockTransport();
 const dynamo = new DynamoDBClient({});
 const tableName = process.env.SAFETY_TABLE;
 const modelId = process.env.BEDROCK_MODEL_ID;
@@ -17,10 +17,6 @@ const json = (statusCode, body) => ({
   headers:{'content-type':'application/json', 'cache-control':'no-store'},
   body:JSON.stringify(body),
 });
-
-function plannerFacts(city) {
-  return cities[city].places.map(place => ({id:place.id, name:place.name, type:place.type, area:place.area}));
-}
 
 function requestSubject(event) {
   // The HttpApi JWT authorizer supplies this claim. Anonymous production calls are rejected.
@@ -59,43 +55,6 @@ async function reserveIdempotency(subject, requestId) {
   }
 }
 
-function parseModelJson(response) {
-  const text = response.output?.message?.content?.find(block => block.text)?.text;
-  if (!text) throw new Error('empty_model_response');
-  return JSON.parse(text);
-}
-
-function emitInferenceTelemetry({response, startedAt, result}) {
-  // Deliberately log operational numbers only: never the prompt, plan, booking
-  // reference, customer identity or raw Guardrail trace.
-  const usage = response?.usage || {};
-  console.log(JSON.stringify({
-    event:'planner_inference',
-    result,
-    model_id:modelId,
-    input_tokens:usage.inputTokens ?? null,
-    output_tokens:usage.outputTokens ?? null,
-    total_tokens:usage.totalTokens ?? null,
-    model_latency_ms:response?.metrics?.latencyMs ?? null,
-    time_to_valid_plan_ms:Date.now() - startedAt,
-    // Exact time-to-first-token needs a streaming endpoint (ConverseStream).
-    // This non-streaming JSON endpoint instead measures the first safe plan.
-    time_to_first_token_ms:null,
-    guardrail_trace_present:Boolean(response?.trace?.guardrail),
-  }));
-}
-
-function systemPrompt(preferences) {
-  return [
-    'You are a constrained itinerary ordering service.',
-    'Return JSON only. Do not provide prices, availability, opening hours, travel guarantees, booking advice or facts outside the supplied catalogue.',
-    'Use every preference exactly as supplied. Each day must contain exactly the required number of unique approved numeric place IDs.',
-    `Required preference object: ${JSON.stringify(preferences)}`,
-    `Approved destination facts: ${JSON.stringify(plannerFacts(preferences.city))}`,
-    'Required JSON shape: {"plan":{"prefs":<the exact preference object>,"days":[[<placeId>]]}}.'
-  ].join('\n');
-}
-
 export async function handler(event) {
   const startedAt = Date.now();
   const subject = requestSubject(event);
@@ -107,6 +66,7 @@ export async function handler(event) {
 
   let input;
   try { input = JSON.parse(event.body || '{}'); } catch { return json(400, {error:'invalid_json'}); }
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return json(400,{error:'invalid_request'});
   const {preferences, requestId} = input;
   if (!validPrefs(preferences) || !/^[a-zA-Z0-9_-]{16,80}$/.test(requestId || '')) {
     return json(400, {error:'invalid_request'});
@@ -115,29 +75,14 @@ export async function handler(event) {
   try {
     await enforceRateLimit(subject);
     await reserveIdempotency(subject, requestId);
-    const response = await bedrock.send(new ConverseCommand({
-      modelId,
-      system:[{text:systemPrompt(preferences)}],
-      messages:[{role:'user', content:[{guardContent:{text:{text:JSON.stringify(preferences), qualifiers:['query']}}}]}],
-      inferenceConfig:{maxTokens:700, temperature:0},
-      guardrailConfig:{guardrailIdentifier, guardrailVersion, trace:'enabled'},
-    }));
-    const candidate = parseModelJson(response);
-    const checked = validateGroundedPlan(candidate, preferences);
-    if (!checked.ok) {
-      emitInferenceTelemetry({response, startedAt, result:'fallback_invalid_model_plan'});
-      const fallback = deterministicFallback(preferences, checked.reason);
-      return json(200, fallback);
-    }
-    emitInferenceTelemetry({response, startedAt, result:'grounded_ai'});
-    return json(200, {plan:checked.plan, trust:{
-      mode:'grounded-ai', reason:'bedrock_guardrail_and_catalogue_validation',
-      message:'AI ordering was validated against the approved destination catalogue. Check live provider details before booking.'
-    }});
+    const plan = createHybridPlanner({invokeStream,modelId,guardrailIdentifier,guardrailVersion,pricing:pricingConfig(),timeoutMs:20000});
+    const result = await plan(preferences);
+    // Safe telemetry only: never log raw prompts, responses, identity or booking details.
+    console.log(JSON.stringify({...result.metrics,handler_latency_ms:Date.now()-startedAt}));
+    return json(200,result);
   } catch (error) {
-    if (error.message === 'rate_limited') return json(429, {error:'rate_limited', retryAfterSeconds:60});
-    if (error.message === 'duplicate_request') return json(409, {error:'duplicate_request'});
-    // The public response does not reveal provider or guardrail internals.
-    return json(200, deterministicFallback(preferences, 'planner_service_unavailable'));
+    if (error.message === 'rate_limited') return json(429,{error:'rate_limited',retryAfterSeconds:60});
+    if (error.message === 'duplicate_request') return json(409,{error:'duplicate_request'});
+    return json(200,deterministicFallback(preferences,'planner_service_unavailable'));
   }
 }

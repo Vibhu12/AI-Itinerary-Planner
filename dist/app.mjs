@@ -1,5 +1,5 @@
 import {cities, interests, paces} from './catalog.mjs';
-import {alternatives, dateForDay, getPlace, mapsURL, slotNames, validPlan, validPrefs} from './engine.mjs';
+import {alternatives, replacePlanStop, dateForDay, getPlace, mapsURL, slotNames, validPlan, validPrefs} from './engine.mjs';
 
 import {airports, parties, destination, getOffer, plusDays, tripMatchesPlan} from './packages.mjs';
 import {element, tripFromURL, readSaved, sameTrip, storageKey} from './itinerary-state.mjs';
@@ -65,7 +65,11 @@ async function loadSafePlan(prefs, moveFocus) {
   button.disabled = true;
   form.setAttribute('aria-busy', 'true');
   announce('Creating a grounded itinerary…');
-  const result = await requestSafePlan({endpoint:plannerEndpoint, preferences:prefs});
+  const result = await requestSafePlan({endpoint:plannerEndpoint, preferences:prefs,onProgress:stage=>{
+    if(revision!==generationRevision)return;
+    const messages={validated_input:'Preferences validated. Preparing itinerary…',cache_hit:'Reusing validated itinerary…',cache_coalesced:'Waiting for matching request…',model_started:'Optimizing itinerary with the local model…',model_output_received:'Model response received. Validating itinerary…'};
+    if(messages[stage])announce(messages[stage]);
+  }});
   // A newer request wins. This prevents a late response from replacing the latest choices.
   if (revision !== generationRevision) return;
   button.disabled = false;
@@ -150,7 +154,9 @@ function toggleSwap(slot, container, toggle) {
   const apply = element('button', 'button button-secondary', 'Replace stop');
   apply.type = 'button';
   apply.addEventListener('click', () => {
-    plan.days[dayIndex][slot] = Number(select.value);
+    const updated=replacePlanStop(plan,dayIndex,slot,Number(select.value));
+    if(!updated){announce('Replacement is unavailable. Choose another stop.');return;}
+    plan=updated;
     const replacement = getPlace(plan, Number(select.value));
     showDay(dayIndex);
     $('day-content').querySelectorAll('.stop button')[slot].focus();
